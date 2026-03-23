@@ -65,7 +65,9 @@ Future<bool> generateAll(Config cfg, List<EntitySource> entities) async {
   final duration = endTime.difference(startTime);
   final durationSeconds = duration.inMilliseconds / 1000.0;
 
-  logInfo('[info] generation completed: $filesGenerated files generated in ${durationSeconds.toStringAsFixed(2)}s', cfg.logLevel);
+  logInfo(
+      '[info] generation completed: $filesGenerated files generated in ${durationSeconds.toStringAsFixed(2)}s',
+      cfg.logLevel);
   return changed;
 }
 
@@ -74,7 +76,8 @@ Future<bool> _writeIfChanged(File file, String content, Config cfg) async {
   final isChanged = old != content;
   if (isChanged) {
     await file.parent.create(recursive: true);
-    await file.writeAsString(content, encoding: const SystemEncoding(), flush: true);
+    await file.writeAsString(content,
+        encoding: const SystemEncoding(), flush: true);
     logInfo('[write] ${file.path}', cfg.logLevel);
   }
   return isChanged;
@@ -89,7 +92,8 @@ Future<String> _read(File f) async {
   return '';
 }
 
-String _jsonFieldTemplate() => """// ignore_for_file: non_constant_identifier_names
+String _jsonFieldTemplate() =>
+    """// ignore_for_file: non_constant_identifier_names
 // ignore_for_file: camel_case_types
 // ignore_for_file: prefer_single_quotes
 
@@ -123,32 +127,35 @@ class JSONField {
 }
 """;
 
-String _renderEntity(Config cfg, EntitySource e, Map<String, String> classPathIndex) {
+String _renderEntity(
+    Config cfg, EntitySource e, Map<String, String> classPathIndex) {
   final buf = StringBuffer();
-  buf.writeln("import 'package:${cfg.packageName}/${cfg.genPath}/base/json_convert_content.dart';");
+  buf.writeln(
+      "import 'package:${cfg.packageName}/${cfg.genPath}/base/json_convert_content.dart';");
   buf.writeln("import 'package:${cfg.packageName}/${e.relativePathUnderLib}';");
-  
+
   // Collect all imports and deduplicate
   final passthrough = _passthroughImports(cfg, e);
   final extraImportLines = _resolveImportLines(cfg, e, classPathIndex);
-  
+
   // Merge and deduplicate using Set
   final allImports = <String>{...passthrough, ...extraImportLines};
-  
+
   // Write all imports
   for (final line in allImports) {
     buf.writeln(line);
   }
   // Always add a blank line after imports
   buf.writeln('');
-  
+
   for (final c in e.classes) {
     // $ClassFromJson
     buf.writeln("${c.name} \$${c.name}FromJson(Map<String, dynamic> json) {");
     buf.writeln("  final ${c.name} ${_lcFirst(c.name)} = ${c.name}();");
     for (final f in c.fields) {
       if (f.deserialize == false) continue;
-      buf.writeln("  final ${_baseType(f)}? ${f.name} = ${_getterForField(f)};");
+      buf.writeln(
+          "  final ${_optionalNullableType(_baseType(f))} ${f.name} = ${_getterForField(f)};");
       buf.writeln("  if (${f.name} != null) {");
       buf.writeln("    ${_lcFirst(c.name)}.${f.name} = ${f.name};");
       buf.writeln("  }");
@@ -168,20 +175,30 @@ String _renderEntity(Config cfg, EntitySource e, Map<String, String> classPathIn
           // For enum lists, elements are always non-nullable enums
           // Only the list itself can be nullable
           if (f.isNullable) {
-            buf.writeln("  data['${key}'] = entity.${f.name}?.map((v) => v.name).toList();");
+            buf.writeln(
+                "  data['${key}'] = entity.${f.name}?.map((v) => v.name).toList();");
           } else {
-            buf.writeln("  data['${key}'] = entity.${f.name}.map((v) => v.name).toList();");
+            buf.writeln(
+                "  data['${key}'] = entity.${f.name}.map((v) => v.name).toList();");
           }
         } else if (elem == 'DateTime') {
           if (f.isNullable) {
-            buf.writeln("  data['${key}'] = entity.${f.name}?.map((v) => v.toIso8601String()).toList();");
+            buf.writeln(
+                "  data['${key}'] = entity.${f.name}?.map((v) => v.toIso8601String()).toList();");
           } else {
-            buf.writeln("  data['${key}'] = entity.${f.name}.map((v) => v.toIso8601String()).toList();");
+            buf.writeln(
+                "  data['${key}'] = entity.${f.name}.map((v) => v.toIso8601String()).toList();");
           }
         } else if (_isPrimitive(elem)) {
           buf.writeln("  data['${key}'] = entity.${f.name};");
         } else {
-          buf.writeln("  data['${key}'] = entity.${f.name}.map((v) => v.toJson()).toList();");
+          if (f.isNullable) {
+            buf.writeln(
+                "  data['${key}'] = entity.${f.name}?.map((v) => v.toJson()).toList();");
+          } else {
+            buf.writeln(
+                "  data['${key}'] = entity.${f.name}.map((v) => v.toJson()).toList();");
+          }
         }
       } else {
         final base = _baseType(f);
@@ -189,9 +206,11 @@ String _renderEntity(Config cfg, EntitySource e, Map<String, String> classPathIn
           buf.writeln("  data['${key}'] = entity.${f.name}?.name;");
         } else if (base == 'DateTime') {
           if (f.isNullable) {
-            buf.writeln("  data['${key}'] = entity.${f.name}?.toIso8601String();");
+            buf.writeln(
+                "  data['${key}'] = entity.${f.name}?.toIso8601String();");
           } else {
-            buf.writeln("  data['${key}'] = entity.${f.name}.toIso8601String();");
+            buf.writeln(
+                "  data['${key}'] = entity.${f.name}.toIso8601String();");
           }
         } else if (_isPrimitive(base)) {
           buf.writeln("  data['${key}'] = entity.${f.name};");
@@ -213,10 +232,14 @@ String _renderEntity(Config cfg, EntitySource e, Map<String, String> classPathIn
       buf.writeln("extension ${c.name}Extension on ${c.name} {");
       buf.writeln("  ${c.name} copyWith({");
       for (final f in c.fields) {
-        buf.writeln("    ${_baseType(f)}? ${f.name},");
+        buf.writeln("    ${_copyWithParameterType(f)} ${f.name},");
       }
       buf.writeln("  }) {");
-      buf.writeln("    return ${c.name}()\n" + c.fields.map((f) => "      ..${f.name} = ${f.name} ?? this.${f.name}").join("\n") + ";");
+      buf.writeln("    return ${c.name}()\n" +
+          c.fields
+              .map((f) => "      ..${f.name} = ${f.name} ?? this.${f.name}")
+              .join("\n") +
+          ";");
       buf.writeln("  }");
       buf.writeln("}");
     } else {
@@ -246,13 +269,34 @@ String _getterForField(FieldInfo f) {
   return "jsonConvert.convert<${t}>(json['${key}'])";
 }
 
-String _lcFirst(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
+String _lcFirst(String s) =>
+    s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
 
 String _baseType(FieldInfo f) => f.type.replaceAll('?', '');
 
+String _optionalNullableType(String base) {
+  if (base == 'dynamic') return 'dynamic';
+  return '$base?';
+}
+
+String _copyWithParameterType(FieldInfo f) =>
+    _optionalNullableType(_baseType(f));
+
 bool _isPrimitive(String t) {
-  const primitives = {'int', 'double', 'num', 'bool', 'String', 'dynamic', 'Object', 'Map', 'List'};
-  return primitives.contains(t) || t.startsWith('Map<') || t.startsWith('List<');
+  const primitives = {
+    'int',
+    'double',
+    'num',
+    'bool',
+    'String',
+    'dynamic',
+    'Object',
+    'Map',
+    'List'
+  };
+  return primitives.contains(t) ||
+      t.startsWith('Map<') ||
+      t.startsWith('List<');
 }
 
 Map<String, String> _buildClassPathIndex(List<EntitySource> entities) {
@@ -265,7 +309,8 @@ Map<String, String> _buildClassPathIndex(List<EntitySource> entities) {
   return map;
 }
 
-Set<String> _resolveImportLines(Config cfg, EntitySource e, Map<String, String> classPathIndex) {
+Set<String> _resolveImportLines(
+    Config cfg, EntitySource e, Map<String, String> classPathIndex) {
   final lines = <String>{};
   bool needMaterial = false;
 
@@ -304,7 +349,8 @@ List<String> _passthroughImports(Config cfg, EntitySource e) {
     final line = raw.trim();
     if (line.isEmpty) continue;
     // Skip self import of the entity file and generated base imports we add ourselves
-    if (line.contains("${cfg.genPath}/base/json_convert_content.dart")) continue;
+    if (line.contains("${cfg.genPath}/base/json_convert_content.dart"))
+      continue;
     if (line.contains(e.relativePathUnderLib)) continue;
     // Skip json_field.dart, any dart:convert, and any .g.dart imports
     if (line.endsWith("json_field.dart';")) continue;
@@ -321,17 +367,21 @@ String _renderConvertContent(Config cfg, List<EntitySource> entities) {
   buf.writeln("// ignore_for_file: camel_case_types");
   buf.writeln("// ignore_for_file: prefer_single_quotes");
   buf.writeln();
-  buf.writeln("// This file is automatically generated. DO NOT EDIT, all your changes would be lost.");
+  buf.writeln(
+      "// This file is automatically generated. DO NOT EDIT, all your changes would be lost.");
   buf.writeln("import 'package:flutter/material.dart' show debugPrint;");
   for (final e in entities) {
-    buf.writeln("import 'package:${cfg.packageName}/${e.relativePathUnderLib}';");
+    buf.writeln(
+        "import 'package:${cfg.packageName}/${e.relativePathUnderLib}';");
   }
   buf.writeln();
   buf.writeln('JsonConvert jsonConvert = JsonConvert();');
   buf.writeln();
-  buf.writeln('typedef JsonConvertFunction<T> = T Function(Map<String, dynamic> json);');
+  buf.writeln(
+      'typedef JsonConvertFunction<T> = T Function(Map<String, dynamic> json);');
   buf.writeln('typedef EnumConvertFunction<T> = T Function(String value);');
-  buf.writeln('typedef ConvertExceptionHandler = void Function(Object error, StackTrace stackTrace);');
+  buf.writeln(
+      'typedef ConvertExceptionHandler = void Function(Object error, StackTrace stackTrace);');
   buf.writeln('extension MapSafeExt<K, V> on Map<K, V> {');
   buf.writeln('  T? getOrNull<T>(K? key) {');
   buf.writeln('    if (!containsKey(key) || key == null) {');
@@ -344,7 +394,8 @@ String _renderConvertContent(Config cfg, List<EntitySource> entities) {
   buf.writeln();
   buf.writeln('class JsonConvert {');
   buf.writeln('\tstatic ConvertExceptionHandler? onError;');
-  buf.writeln('\tJsonConvertClassCollection convertFuncMap = JsonConvertClassCollection();');
+  buf.writeln(
+      '\tJsonConvertClassCollection convertFuncMap = JsonConvertClassCollection();');
   buf.writeln();
   buf.writeln(
       '\t/// When you are in the development, to generate a new model class, hot-reload doesn\'t find new generation model class, you can build on MaterialApp method called jsonConvert. ReassembleConvertFuncMap (); This method only works in a development environment');
@@ -360,13 +411,15 @@ String _renderConvertContent(Config cfg, List<EntitySource> entities) {
   buf.writeln('\t///    }');
   buf.writeln('\t/// }');
   buf.writeln('\tvoid reassembleConvertFuncMap(){');
-  buf.writeln('\t  bool isReleaseMode = const bool.fromEnvironment(\'dart.vm.product\');');
+  buf.writeln(
+      '\t  bool isReleaseMode = const bool.fromEnvironment(\'dart.vm.product\');');
   buf.writeln('\t  if(!isReleaseMode) {');
   buf.writeln('\t    convertFuncMap = JsonConvertClassCollection();');
   buf.writeln('\t  }');
   buf.writeln('\t}');
   buf.writeln();
-  buf.writeln('  T? convert<T>(dynamic value, {EnumConvertFunction? enumConvert}) {');
+  buf.writeln(
+      '  T? convert<T>(dynamic value, {EnumConvertFunction? enumConvert}) {');
   buf.writeln('    if (value == null) {');
   buf.writeln('      return null;');
   buf.writeln('    }');
@@ -384,12 +437,14 @@ String _renderConvertContent(Config cfg, List<EntitySource> entities) {
   buf.writeln('    }');
   buf.writeln('  }');
   buf.writeln();
-  buf.writeln('  List<T?>? convertList<T>(List<dynamic>? value, {EnumConvertFunction? enumConvert}) {');
+  buf.writeln(
+      '  List<T?>? convertList<T>(List<dynamic>? value, {EnumConvertFunction? enumConvert}) {');
   buf.writeln('    if (value == null) {');
   buf.writeln('      return null;');
   buf.writeln('    }');
   buf.writeln('    try {');
-  buf.writeln('      return value.map((dynamic e) => _asT<T>(e,enumConvert: enumConvert)).toList();');
+  buf.writeln(
+      '      return value.map((dynamic e) => _asT<T>(e,enumConvert: enumConvert)).toList();');
   buf.writeln('    } catch (e, stackTrace) {');
   buf.writeln('      debugPrint(\'asT<\$T> \$e \$stackTrace\');');
   buf.writeln('      if (onError != null) {');
@@ -399,12 +454,14 @@ String _renderConvertContent(Config cfg, List<EntitySource> entities) {
   buf.writeln('    }');
   buf.writeln('  }');
   buf.writeln();
-  buf.writeln('List<T>? convertListNotNull<T>(dynamic value, {EnumConvertFunction? enumConvert}) {');
+  buf.writeln(
+      'List<T>? convertListNotNull<T>(dynamic value, {EnumConvertFunction? enumConvert}) {');
   buf.writeln('    if (value == null) {');
   buf.writeln('      return null;');
   buf.writeln('    }');
   buf.writeln('    try {');
-  buf.writeln('      return (value as List<dynamic>).map((dynamic e) => _asT<T>(e,enumConvert: enumConvert)!).toList();');
+  buf.writeln(
+      '      return (value as List<dynamic>).map((dynamic e) => _asT<T>(e,enumConvert: enumConvert)!).toList();');
   buf.writeln('    } catch (e, stackTrace) {');
   buf.writeln('      debugPrint(\'asT<\$T> \$e \$stackTrace\');');
   buf.writeln('      if (onError != null) {');
@@ -447,22 +504,27 @@ String _renderConvertContent(Config cfg, List<EntitySource> entities) {
   buf.writeln('        }');
   buf.writeln('        var covertFunc = convertFuncMap[type]!;');
   buf.writeln('        if(covertFunc is Map<String, dynamic>) {');
-  buf.writeln('          return covertFunc(value as Map<String, dynamic>) as T;');
+  buf.writeln(
+      '          return covertFunc(value as Map<String, dynamic>) as T;');
   buf.writeln('        }else{');
-  buf.writeln('          return covertFunc(Map<String, dynamic>.from(value)) as T;');
+  buf.writeln(
+      '          return covertFunc(Map<String, dynamic>.from(value)) as T;');
   buf.writeln('        }');
   buf.writeln('      } else {');
-  buf.writeln('        throw UnimplementedError(\'\$type unimplemented,you can try running the app again\');');
+  buf.writeln(
+      '        throw UnimplementedError(\'\$type unimplemented,you can try running the app again\');');
   buf.writeln('      }');
   buf.writeln('    }');
   buf.writeln('  }');
   buf.writeln();
   buf.writeln('\t//list is returned by type');
-  buf.writeln('\tstatic M? _getListChildType<M>(List<Map<String, dynamic>> data) {');
+  buf.writeln(
+      '\tstatic M? _getListChildType<M>(List<Map<String, dynamic>> data) {');
   for (final e in entities) {
     for (final c in e.classes) {
       buf.writeln('\t\tif (<${c.name}>[] is M){');
-      buf.writeln('\t\t\treturn data.map<${c.name}>((Map<String, dynamic> e) => ${c.name}.fromJson(e)).toList() as M;');
+      buf.writeln(
+          '\t\t\treturn data.map<${c.name}>((Map<String, dynamic> e) => ${c.name}.fromJson(e)).toList() as M;');
       buf.writeln('\t\t}');
     }
   }
@@ -475,7 +537,8 @@ String _renderConvertContent(Config cfg, List<EntitySource> entities) {
   buf.writeln('\t\t\treturn json;');
   buf.writeln('\t\t}');
   buf.writeln('\t\tif (json is List) {');
-  buf.writeln('\t\t\treturn _getListChildType<M>(json.map((dynamic e) => e as Map<String, dynamic>).toList());');
+  buf.writeln(
+      '\t\t\treturn _getListChildType<M>(json.map((dynamic e) => e as Map<String, dynamic>).toList());');
   buf.writeln('\t\t} else {');
   buf.writeln('\t\t\treturn jsonConvert.convert<M>(json);');
   buf.writeln('\t\t}');
