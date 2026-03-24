@@ -9,11 +9,20 @@ import 'package:flutter_json_bean_factory/src/log.dart';
 
 Future<int> main(List<String> args) async {
   final parser = ArgParser()
-    ..addOption('project', abbr: 'p', help: 'Flutter project path (default: current directory)')
-    ..addOption('gen-path', abbr: 'g', help: 'Generated files path under lib/ (default: generated/json)')
-    ..addOption('model-suffix', abbr: 's', help: 'Model suffix for file naming (default: entity)')
-    ..addOption('log-level', abbr: 'l', defaultsTo: 'info', allowed: ['error', 'warn', 'info', 'debug'], help: 'Log level')
-    ..addFlag('help', abbr: 'h', defaultsTo: false, help: 'Show this help message');
+    ..addOption('project',
+        abbr: 'p', help: 'Flutter project path (default: current directory)')
+    ..addOption('gen-path',
+        abbr: 'g',
+        help: 'Generated files path under lib/ (default: generated/json)')
+    ..addOption('model-suffix',
+        abbr: 's', help: 'Model suffix for file naming (default: entity)')
+    ..addOption('log-level',
+        abbr: 'l',
+        defaultsTo: 'info',
+        allowed: ['error', 'warn', 'info', 'debug'],
+        help: 'Log level')
+    ..addFlag('help',
+        abbr: 'h', defaultsTo: false, help: 'Show this help message');
 
   late ArgResults results;
   try {
@@ -40,7 +49,8 @@ Future<int> main(List<String> args) async {
     if (await pubspec.exists()) {
       projectPath = Directory.current.path;
     } else {
-      stderr.writeln('Error: No pubspec.yaml found in current directory. Please specify --project path.');
+      stderr.writeln(
+          'Error: No pubspec.yaml found in current directory. Please specify --project path.');
       return 1;
     }
   }
